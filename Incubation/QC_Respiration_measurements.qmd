@@ -444,6 +444,13 @@ samples_resp <- resp_dat_raw$resp_raw %>%
          ug_C_CH4_per_g_dry_soil_per_day = ug_C_CH4_per_g_dry_soil/(as.numeric(TimeSinceZerod, unit = "days"))) %>%
     mutate(PercentCH4 = `ug_C_CH4_per_g_dry_soil`/(`ug_C_CH4_per_g_dry_soil` + `ug_C_CO2_per_g_dry_soil`))
 
+ic_pf_co2_25C_samplesresp <- samples_resp %>% 
+  filter(Site == "Ice Cut" & `Permafrost or Coalescence?` == "PF" & TEA == "Carbon Dioxide" & `Actual Incubation Temp` == "25") %>%
+  select(`Jar Number`, IncubationDay, HeadspacemL_corrected, `Mass of Soil(g Lab Scale)`, GSC_Perc, `TotalCO2 (uMol)`, ug_C_CO2_in_headspace, soil_weight_dry, ug_C_CO2_per_g_dry_soil, ug_C_CO2_per_g_dry_soil_per_day, `Volume of sample or standard (mL of gas measured)`, TimeSinceZerod, `Time Incubation Jar was Last Flushed (Leave blank for standard curve)`, Timestamp)
+
+ic_m_1 <- ic_pf_co2_25C_samplesresp %>% 
+  filter(`Jar Number` == "IC-M-1")
+
 jar279 <- samples_resp %>% 
   filter(JarIDNum == 279)
 
@@ -513,10 +520,17 @@ samples_resp <- samples_resp %>%
            (`Incubation Round.x` == "2" & `Round Subset (A,B,C,D).x` == "C" & `Date` >= as.Date("2026-05-24") &  `Date` <= as.Date("2026-06-29")) |
            (`Incubation Round.x` == "2" & `Round Subset (A,B,C,D).x` == "D" & `Date` >= as.Date("2026-05-25") &  `Date` <= as.Date("2026-06-30"))))
 
+# checking rounds
 
+r1_samples_resp <- samples_resp %>% 
+  filter(`Incubation Round.x` == 1)
 
+r2_samples_resp <- samples_resp %>% 
+  filter(`Incubation Round.x` == 2)
 
+# about even # observations for both r1 and r2
 
+# removing negative observations
 samples_resp$ug_C_CO2_per_g_dry_soil[samples_resp$ug_C_CO2_per_g_dry_soil < 0] <- 0
 samples_resp$ug_C_CH4_per_g_dry_soil[samples_resp$ug_C_CH4_per_g_dry_soil < 0] <- 0
 
@@ -556,7 +570,7 @@ standard_readings <- resp_dat_raw$resp_raw %>%
 ```{r}
 rate_cols <- c("ug_C_CO2_per_g_dry_soil_per_hour", "ug_C_CO2_per_g_dry_soil_per_day") 
 
-picarro_rate_cols <- c("ug_C_CH4_per_g_dry_soil_per_hour","ug_C_CH4_per_g_dry_soil_per_day") 
+picarro_rate_cols <- c("ug_C_CH4_per_g_dry_soil_per_hour", "ug_C_CH4_per_g_dry_soil_per_day") 
 
 # Check co2 measurements
 controls <- samples_resp %>%
@@ -953,9 +967,9 @@ plot_resp <- function(resp_dat = samples_resp,
 
 # Prepare grouping variables in data
 
-
+#removing controls
 samples_resp <- samples_resp %>% 
-  filter(!`Jar ID` %in% c("C1", "C2", "C3", "C4"))
+  filter(!JarIDNum %in% c("C1", "C2", "C3", "C4", "C5", "C6", "C7", "C8"))
 
 ## Box plots
 boxplot_data_CO2 <- samples_resp %>% 
@@ -971,21 +985,17 @@ boxplot_data_CH4 <- samples_resp %>%
 
  boxplot_data_mean_CO2 <- boxplot_data_CO2 %>% 
    group_by(TEA, `Actual Incubation Temp`, SiteAbbrPermCoal, Site) %>% 
-   summarise(
-     mean = mean(cum_ug_C),
-     sd = sd(cum_ug_C),
-     se = sd / sqrt(n()),
-     .groups = "drop"
-   )
+   summarise(mean = mean(cum_ug_C),
+             sd = sd(cum_ug_C),
+             se = sd / sqrt(n()),
+             .groups = "drop")
  
   boxplot_data_mean_CH4 <- boxplot_data_CH4 %>% 
    group_by(TEA, `Actual Incubation Temp`, SiteAbbrPermCoal, Site) %>% 
-   summarise(
-     mean = mean(cum_ug_C),
-     sd = sd(cum_ug_C),
-     se = sd / sqrt(n()),
-     .groups = "drop"
-   )
+   summarise(mean = mean(cum_ug_C),
+             sd = sd(cum_ug_C),
+             se = sd / sqrt(n()),
+             .groups = "drop")
  
  mean_ug_c_CO2_per_g_dry_soil_boxplot <- ggplot(boxplot_data_CO2, aes(x = TEA, y = ug_C_CO2_per_g_dry_soil, colour = Site)) +
   geom_boxplot() +
@@ -1012,7 +1022,7 @@ boxplot_data_tmp_jar298 <- samples_resp %>%
 
 cumulative_rates_samples_resp <- samples_resp %>%
    arrange(JarIDNum, IncubationDay) %>% 
-   group_by(JarIDNum, `Jar Number`, IncubationDay, `Incubation Round.x`, `Round Subset (A,B,C,D).x`, Site, `Permafrost or Coalescence?`, TEA, `Actual Incubation Temp`) %>% 
+   group_by(JarIDNum, `Jar Number`, IncubationDay, Site, `Permafrost or Coalescence?`, TEA, `Actual Incubation Temp`) %>% 
   summarise(mean_ug_C_CO2_per_g_dry_soil = mean(ug_C_CO2_per_g_dry_soil),
             mean_ug_C_CH4_per_g_dry_soil = mean(ug_C_CH4_per_g_dry_soil),
             .groups = "drop") %>% 
@@ -1021,19 +1031,9 @@ cumulative_rates_samples_resp <- samples_resp %>%
   mutate(cumulative_ug_C_CO2_per_g_dry_soil = cumsum(mean_ug_C_CO2_per_g_dry_soil),
          cumulative_ug_C_CH4_per_g_dry_soil = cumsum(mean_ug_C_CH4_per_g_dry_soil))
 
-na_rates <- samples_resp %>% 
-  filter(is.na(ug_C_CO2_per_g_dry_soil_per_hour)) # only 5, but 3 of them are jar 1 on different days
-
-
-jar1 <- cumulative_rates_samples_resp %>% 
-  filter(JarIDNum == 1) %>% 
-  select(IncubationDay, mean_ug_C_CO2_per_g_dry_soil, mean_ug_C_CH4_per_g_dry_soil)
 
 cumulative_rates_table <- cumulative_rates_samples_resp %>% 
   select(JarIDNum, `Jar Number`, `Incubation Round.x`, `Round Subset (A,B,C,D).x`, Site, `Permafrost or Coalescence?`, TEA, `Actual Incubation Temp`, IncubationDay, cumulative_ug_C_CO2_per_g_dry_soil, cumulative_ug_C_CH4_per_g_dry_soil)
-
-rd2_cumulative_rates <- cumulative_rates_samples_resp %>%
-  filter(`Incubation Round.x` == "2")
 
 write_xlsx(cumulative_rates_table, file.path(fp_tabout, "cumulative_rates_table.xlsx"))
 
@@ -1065,27 +1065,30 @@ for (i in seq_len(nrow(combos))) {
 
 # Create PF plots
 samples_resp$`Actual Incubation Temp` <- factor(samples_resp$`Actual Incubation Temp`, levels = c("4", "10", "15", "20", "25"))
-
-
+samples_resp$TEA <- factor(samples_resp$TEA, levels = c("Oxygen", "Nitrate", "Iron", "Sulfate", "Carbon Dioxide"))
 
 library(ggh4x)
 
 jar_day <- samples_resp %>%
   mutate(site  = Site,
-         round = `Incubation Round.x`,
          day   = as.numeric(IncubationDay)) %>%
-  group_by(JarIDNum, day, site, round, `Actual Incubation Temp`, TEA, SiteAbbrPermCoal) %>%
-  summarise(co2_rate = mean(ug_C_CO2_per_g_dry_soil_per_day, na.rm = TRUE),
-            ch4_rate = mean(ug_C_CH4_per_g_dry_soil_per_day, na.rm = TRUE),
+  group_by(JarIDNum, day, site, `Actual Incubation Temp`, TEA, SiteAbbrPermCoal) %>%
+  summarise(mean_ug_c_co2_per_g_dry_soil = mean(ug_C_CO2_per_g_dry_soil_per_day, na.rm = TRUE),
+            mean_ug_c_ch4_per_g_dry_soil = mean(ug_C_CH4_per_g_dry_soil_per_day, na.rm = TRUE),
             .groups = "drop") %>% 
   arrange(JarIDNum, day) %>% 
   group_by(JarIDNum) %>% 
-  mutate(cumulative_ug_C_CO2_per_g_dry_soil_per_day = cumsum(co2_rate),
-         cumulative_ug_C_CH4_per_g_dry_soil_per_day = cumsum(ch4_rate))
+  mutate(cumulative_ug_C_CO2_per_g_dry_soil_per_day = cumsum(mean_ug_c_co2_per_g_dry_soil),
+         cumulative_ug_C_CH4_per_g_dry_soil_per_day = cumsum(mean_ug_c_ch4_per_g_dry_soil))
 
+# ic_pf_co2_25C <- jar_day %>% 
+#   filter(site == "Ice Cut" & SiteAbbrPermCoal == "PF" & TEA == "Carbon Dioxide" & `Actual Incubation Temp` == "25")
+# 
+# ic_pf_co2_25C_samplesresp <- samples_resp %>% 
+# filter(Site == "Ice Cut" & SiteAbbrPermCoal == "PF" & TEA == "Carbon Dioxide" & `Actual Incubation Temp` == "25")
 
 trt_means <- jar_day %>%
-  group_by(day, site, round, `Actual Incubation Temp`, TEA, SiteAbbrPermCoal) %>%
+  group_by(day, site, `Actual Incubation Temp`, TEA, SiteAbbrPermCoal) %>%
   summarise(mean_co2_rate = mean(cumulative_ug_C_CO2_per_g_dry_soil_per_day),
             mean_ch4_rate = mean(cumulative_ug_C_CH4_per_g_dry_soil_per_day),
             sd_co2_rate   = sd(cumulative_ug_C_CO2_per_g_dry_soil_per_day),
@@ -1096,12 +1099,13 @@ trt_means <- jar_day %>%
             se_ch4_rate = sd_ch4_rate / sqrt(n_ch4_jars),
             .groups = "drop")
 
+# mean_ic_pf_co2_25C <- trt_means %>% 
+#   filter(site == "Ice Cut" & SiteAbbrPermCoal == "PF" & TEA == "Carbon Dioxide" & `Actual Incubation Temp` == "25")
+
 
 co2_rates_ggplot <- ggplot(trt_means,
        aes(x = day, y = mean_co2_rate,
-           colour   = `Actual Incubation Temp`,
-           linetype = round,
-           group    = interaction(`Actual Incubation Temp`, round))) +
+           colour   = `Actual Incubation Temp`)) +
   geom_line() +
   geom_point(size = 1) +
   geom_errorbar(aes(ymin = mean_co2_rate - se_co2_rate, ymax = mean_co2_rate + se_co2_rate),
