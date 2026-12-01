@@ -1079,8 +1079,10 @@ for (i in seq_len(nrow(combos))) {
 
 
 # Create PF plots
+# we want cumulative resp rates
+
 site_pf_ch4_plot <- plot_resp(resp_dat = samples_resp,
-                  yval = "ug_C_CH4_per_g_dry_soil_per_hour",
+                  yval = "ug_C_CH4_per_g_dry_soil_per_day",
                   xval = "IncubationDay",
                   summary_plot = T,
                   jar_labels = F,
@@ -1090,7 +1092,7 @@ site_pf_ch4_plot + facet_grid(`TEA` ~ SiteAbbrPermCoal)
 
 
 site_pf_co2_plot <- plot_resp(resp_dat = samples_resp,
-                   yval = "ug_C_CO2_per_g_dry_soil_per_hour",
+                   yval = "ug_C_CO2_per_g_dry_soil_per_day",
                    xval = "IncubationDay",
                    summary_plot = T,
                    jar_labels = F,
