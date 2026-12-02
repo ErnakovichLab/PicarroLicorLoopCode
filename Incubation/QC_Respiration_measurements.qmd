@@ -23,6 +23,7 @@ library(readxl)
 library(dplyr)
 library(readxl) # added on 9NOV2026 to read the metadata file downloaded on 9NOV2026 (updated from the previous version)
 library(readr) # added to convert metadata file to .tsv from .xlsx
+library(ggh4x)
 
 # Set ggplot theme
 theme_set(theme_bw())
@@ -1067,7 +1068,10 @@ for (i in seq_len(nrow(combos))) {
 samples_resp$`Actual Incubation Temp` <- factor(samples_resp$`Actual Incubation Temp`, levels = c("4", "10", "15", "20", "25"))
 samples_resp$TEA <- factor(samples_resp$TEA, levels = c("Oxygen", "Nitrate", "Iron", "Sulfate", "Carbon Dioxide"))
 
-library(ggh4x)
+samples_resp$ug_C_CO2_per_g_dry_soil_per_day[samples_resp$ug_C_CO2_per_g_dry_soil_per_day < 0] <- 0
+samples_resp$ug_C_CH4_per_g_dry_soil_per_day[samples_resp$ug_C_CH4_per_g_dry_soil_per_day < 0] <- 0
+
+
 
 jar_day <- samples_resp %>%
   mutate(site  = Site,
@@ -1081,11 +1085,23 @@ jar_day <- samples_resp %>%
   mutate(cumulative_ug_C_CO2_per_g_dry_soil_per_day = cumsum(mean_ug_c_co2_per_g_dry_soil),
          cumulative_ug_C_CH4_per_g_dry_soil_per_day = cumsum(mean_ug_c_ch4_per_g_dry_soil))
 
+negative_rate_values <- jar_day %>% 
+  filter(mean_ug_c_co2_per_g_dry_soil < 0,
+         cumulative_ug_C_CO2_per_g_dry_soil_per_day < 0)
+
+
+
 # ic_pf_co2_25C <- jar_day %>% 
 #   filter(site == "Ice Cut" & SiteAbbrPermCoal == "PF" & TEA == "Carbon Dioxide" & `Actual Incubation Temp` == "25")
 # 
 # ic_pf_co2_25C_samplesresp <- samples_resp %>% 
 # filter(Site == "Ice Cut" & SiteAbbrPermCoal == "PF" & TEA == "Carbon Dioxide" & `Actual Incubation Temp` == "25")
+
+jar_day$mean_ug_c_co2_per_g_dry_soil[jar_day$mean_ug_c_co2_per_g_dry_soil < 0] <- 0
+jar_day$mean_ug_c_ch4_per_g_dry_soil[jar_day$mean_ug_c_ch4_per_g_dry_soil < 0] <- 0
+jar_day$cumulative_ug_C_CO2_per_g_dry_soil_per_day[jar_day$cumulative_ug_C_CO2_per_g_dry_soil_per_day < 0] <- 0
+jar_day$cumulative_ug_C_CH4_per_g_dry_soil_per_day[jar_day$cumulative_ug_C_CH4_per_g_dry_soil_per_day < 0] <- 0
+
 
 trt_means <- jar_day %>%
   group_by(day, site, `Actual Incubation Temp`, TEA, SiteAbbrPermCoal) %>%
@@ -1098,6 +1114,12 @@ trt_means <- jar_day %>%
             se_co2_rate   = sd_co2_rate / sqrt(n_co2_jars),
             se_ch4_rate = sd_ch4_rate / sqrt(n_ch4_jars),
             .groups = "drop")
+
+nit20_trt_mean <- trt_means %>% 
+  filter(TEA == "Nitrate", `Actual Incubation Temp` == "20", SiteAbbrPermCoal == "PF", site == "Ice Cut")
+nit20_icpf <- samples_resp %>% 
+  filter(TEA == "Nitrate", `Actual Incubation Temp` == "20", SiteAbbrPermCoal == "PF", Site == "Ice Cut") %>% 
+  select(IncubationDay, ug_C_CO2_per_g_dry_soil)
 
 # mean_ic_pf_co2_25C <- trt_means %>% 
 #   filter(site == "Ice Cut" & SiteAbbrPermCoal == "PF" & TEA == "Carbon Dioxide" & `Actual Incubation Temp` == "25")
@@ -1115,19 +1137,24 @@ co2_rates_ggplot <- ggplot(trt_means,
        colour = "Incubation temp (°C)")
 co2_rates_ggplot
 
-ch4_rates_ggplot <- ggplot(trt_means,
-       aes(x = day, y = mean_ch4_rate,
-           colour   = `Actual Incubation Temp`,
-           linetype = round,
-           group    = interaction(`Actual Incubation Temp`, round))) +
+ch4_rates_ggplot <- trt_means %>% 
+  filter(`Actual Incubation Temp` == "25") %>% 
+  ggplot(aes(x = day, y = mean_ch4_rate,
+           colour   = TEA)) +
   geom_line() +
   geom_point(size = 1) +
-  geom_errorbar(aes(ymin = mean_co2_rate - se_ch4_rate, ymax = mean_ch4_rate + se_ch4_rate),
+  geom_errorbar(aes(ymin = mean_ch4_rate - se_ch4_rate, ymax = mean_ch4_rate + se_ch4_rate),
                 width = 0.5, linetype = "solid") +
-  facet_grid2(TEA ~ site + SiteAbbrPermCoal, scales = "free_y", independent = "y") +
+  facet_grid2(SiteAbbrPermCoal ~ site, scales = "free_y", independent = "y") +
   labs(x = "Incubation day", y = "ug C-Ch4 per g dry soil per day",
-       colour = "Incubation temp (°C)", linetype = "Round")
+       colour = "Incubation temp (°C)")
 ch4_rates_ggplot
+
+n_trt_means <- jar_day %>%
+  group_by(site, `Actual Incubation Temp`, TEA, SiteAbbrPermCoal) %>%
+  summarise(n_co2_jars = sum(!is.na(cumulative_ug_C_CO2_per_g_dry_soil_per_day)),
+            n_ch4_jars = sum(!is.na(cumulative_ug_C_CH4_per_g_dry_soil_per_day)))
+
 
 # This uses teh plot_resp() function
 # site_pf_ch4_plot <- plot_resp(resp_dat = samples_resp,
