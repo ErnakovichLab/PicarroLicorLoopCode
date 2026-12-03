@@ -1137,6 +1137,13 @@ for (i in seq_len(nrow(combos))) {
 # jar_day$cumulative_ug_C_CO2_per_g_dry_soil_per_day[jar_day$cumulative_ug_C_CO2_per_g_dry_soil_per_day < 0] <- 0
 # jar_day$cumulative_ug_C_CH4_per_g_dry_soil_per_day[jar_day$cumulative_ug_C_CH4_per_g_dry_soil_per_day < 0] <- 0
 
+samples_resp_plotting_data <- samples_resp %>% 
+  arrange(JarIDNum, IncubationDay) %>% 
+  select(JarIDNum, IncubationDay, `Actual Incubation Temp`, TEA, Site, `Permafrost or Coalescence?`, ug_C_CO2_per_g_dry_soil, ug_C_CH4_per_g_dry_soil)
+
+
+write_xlsx(samples_resp_plotting_data, file.path(fp_tabout, "samples_resp_plotting_data.xlsx"))
+
 samples_resp$`Actual Incubation Temp` <- factor(samples_resp$`Actual Incubation Temp`, levels = c("4", "10", "15", "20", "25"))
 samples_resp$TEA <- factor(samples_resp$TEA, levels = c("Oxygen", "Nitrate", "Iron", "Sulfate", "Carbon Dioxide"))
 
