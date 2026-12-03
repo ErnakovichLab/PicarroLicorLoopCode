@@ -1021,18 +1021,12 @@ boxplot_data_tmp_jar298 <- samples_resp %>%
 
 # Jar by jar plotting 
 
-cumulative_rates_samples_resp <- samples_resp %>%
-   arrange(JarIDNum, IncubationDay) %>% 
-   group_by(JarIDNum, `Jar Number`, IncubationDay, Site, `Permafrost or Coalescence?`, TEA, `Actual Incubation Temp`) %>% 
-  summarise(jar_mean_ug_C_CO2_per_g_dry_soil = mean(ug_C_CO2_per_g_dry_soil),
-            jar_mean_ug_C_CH4_per_g_dry_soil = mean(ug_C_CH4_per_g_dry_soil),
-            .groups = "drop") %>% 
-  group_by(IncubationDay, Site, `Permafrost or Coalescence?`, TEA, `Actual Incubation Temp`) %>% 
-  summarise(day_mean_co2 = mean)
-  arrange(JarIDNum, IncubationDay) %>% 
-  group_by(JarIDNum) %>% 
-  mutate(cumulative_ug_C_CO2_per_g_dry_soil = cumsum(mean_ug_C_CO2_per_g_dry_soil),
-         cumulative_ug_C_CH4_per_g_dry_soil = cumsum(mean_ug_C_CH4_per_g_dry_soil))
+
+
+ox_cumulative_rates_jar <- cumulative_rates_jar %>% 
+  filter(TEA == "Oxygen")
+
+
 
   
 jar1_cumulative_rate <- samples_resp %>% 
@@ -1061,13 +1055,6 @@ ic_pf_25_co2 <- samples_resp %>%
 
 
 
-cumulative_rates_table <- cumulative_rates_samples_resp %>% 
-  select(JarIDNum, `Jar Number`, `Incubation Round.x`, `Round Subset (A,B,C,D).x`, Site, `Permafrost or Coalescence?`, TEA, `Actual Incubation Temp`, IncubationDay, cumulative_ug_C_CO2_per_g_dry_soil, cumulative_ug_C_CH4_per_g_dry_soil)
-
-write_xlsx(cumulative_rates_table, file.path(fp_tabout, "cumulative_rates_table.xlsx"))
-
-cumulative_rates_wide <- cumulative_rates_samples_resp %>% 
-  pivot_wider(names_from = IncubationDay, values_from =  cumulative_ug_C_CO2_per_g_dry_soil)
 
 
 combos <- samples_resp %>%
@@ -1162,32 +1149,56 @@ cumulative_rates_samples_resp <- samples_resp %>%
   group_by(IncubationDay, Site, `Permafrost or Coalescence?`, TEA, `Actual Incubation Temp`) %>% 
   summarise(day_mean_ug_C_CO2_per_g_dry_soil = mean(jar_mean_ug_C_CO2_per_g_dry_soil),
             day_mean_ug_C_CH4_per_g_dry_soil = mean(jar_mean_ug_C_CH4_per_g_dry_soil),
-            sd_day_co2 = sd(jar_mean_ug_C_CO2_per_g_dry_soil),
-            sd_day_ch4 = sd(jar_mean_ug_C_CH4_per_g_dry_soil),
-            n_jars = n(),
+            sd_day_co2 = sd(day_mean_ug_C_CO2_per_g_dry_soil),
+            sd_day_ch4 = sd(day_mean_ug_C_CH4_per_g_dry_soil),
+            co2_n_jars = n(),
+            ch4_n_jars = if_else(is.na(day_mean_ug_C_CH4_per_g_dry_soil), NA, n()),
+            se_co2 = sd_day_co2 / sqrt(co2_n_jars),
+            se_ch4 = sd_day_ch4 / sqrt(ch4_n_jars),
             .groups = "drop") %>%  # this summarise() provides an average resp for a given day
   arrange(IncubationDay) %>% 
   group_by(Site, `Permafrost or Coalescence?`, TEA, `Actual Incubation Temp`) %>% 
   mutate(cumulative_mean_ug_C_CO2_per_g_dry_soil = cumsum(day_mean_ug_C_CO2_per_g_dry_soil),
          cumulative_mean_ug_C_CH4_per_g_dry_soil = cumsum(day_mean_ug_C_CH4_per_g_dry_soil))
 
-ic_pf_25_co2 <- cumulative_rates_samples_resp %>% 
-  filter(Site == "Ice Cut", `Permafrost or Coalescence?` == "PF", `Actual Incubation Temp` == 25, TEA == "Carbon Dioxide")
+## error bar df
+cumulative_rates_jar <- samples_resp %>%
+   arrange(JarIDNum, IncubationDay) %>% 
+   group_by(JarIDNum, `Jar Number`, IncubationDay, Site, `Permafrost or Coalescence?`, TEA, `Actual Incubation Temp`) %>% 
+  summarise(mean_ug_C_CO2_per_g_dry_soil = mean(ug_C_CO2_per_g_dry_soil),
+            mean_ug_C_CH4_per_g_dry_soil = mean(ug_C_CH4_per_g_dry_soil),
+            .groups = "drop") %>% 
+  group_by(JarIDNum) %>% 
+  mutate(cumulative_ug_C_CO2_per_g_dry_soil = cumsum(mean_ug_C_CO2_per_g_dry_soil),
+         cumulative_ug_C_CH4_per_g_dry_soil = cumsum(mean_ug_C_CH4_per_g_dry_soil))
 
-trt_means <- cumulative_rates_samples_resp %>%
-  group_by(IncubationDay, Site, `Actual Incubation Temp`, TEA, `Permafrost or Coalescence?`) %>%
-  summarise(mean_co2 = cumulative_mean_ug_C_CO2_per_g_dry_soil,
-            mean_ch4 = cumulative_mean_ug_C_CH4_per_g_dry_soil,
-            sd_co2   = sd_day_co2,
-            sd_ch4 = sd_day_ch4,
-            n_co2 = n_jars,
-            n_ch4 = n_jars,
-            se_co2 = sd_co2 / sqrt(n_co2),
-            se_ch4 = sd_ch4 / sqrt(n_ch4),
-            .groups = "drop")
+ggplot(subset(cumulative_rates_jar), aes(x = IncubationDay, y = cumulative_ug_C_CO2_per_g_dry_soil, group = JarIDNum)) +
+  geom_point()+
+  geom_line()
 
-h_coal_fe_20_trt <- trt_means %>% 
-  filter(Site == "Healy", `Permafrost or Coalescence?` == "PF", TEA == "Iron", `Actual Incubation Temp` == 20)
+cumulative_rates_table <- cumulative_rates_samples_resp %>% 
+  select(JarIDNum, `Jar Number`, `Incubation Round.x`, `Round Subset (A,B,C,D).x`, Site, `Permafrost or Coalescence?`, TEA, `Actual Incubation Temp`, IncubationDay, cumulative_ug_C_CO2_per_g_dry_soil, cumulative_ug_C_CH4_per_g_dry_soil)
+
+write_xlsx(cumulative_rates_table, file.path(fp_tabout, "cumulative_rates_table.xlsx"))
+
+
+# ic_pf_25_co2 <- cumulative_rates_samples_resp %>% 
+#   filter(Site == "Ice Cut", `Permafrost or Coalescence?` == "PF", `Actual Incubation Temp` == 25, TEA == "Carbon Dioxide")
+# 
+# trt_means <- cumulative_rates_samples_resp %>%
+#   group_by(IncubationDay, Site, `Actual Incubation Temp`, TEA, `Permafrost or Coalescence?`) %>%
+#   summarise(mean_co2 = cumulative_mean_ug_C_CO2_per_g_dry_soil,
+#             mean_ch4 = cumulative_mean_ug_C_CH4_per_g_dry_soil,
+#             sd_co2   = sd_day_co2,
+#             sd_ch4 = sd_day_ch4,
+#             n_co2 = n_jars,
+#             n_ch4 = n_jars,
+#             se_co2 = sd_co2 / sqrt(n_co2),
+#             se_ch4 = sd_ch4 / sqrt(n_ch4),
+#             .groups = "drop")
+# 
+# h_coal_fe_20_trt <- trt_means %>% 
+#   filter(Site == "Healy", `Permafrost or Coalescence?` == "PF", TEA == "Iron", `Actual Incubation Temp` == 20)
 # 
 # nit20_trt_mean <- trt_means %>% 
 #   filter(TEA == "Nitrate", `Actual Incubation Temp` == "20", SiteAbbrPermCoal == "PF", site == "Ice Cut")
@@ -1199,20 +1210,43 @@ h_coal_fe_20_trt <- trt_means %>%
 # #   filter(site == "Ice Cut" & SiteAbbrPermCoal == "PF" & TEA == "Carbon Dioxide" & `Actual Incubation Temp` == "25")
 
 h_coal_fe_20 <- samples_resp %>% 
-  filter(Site == "Healy", `Permafrost or Coalescence?` == "PF", TEA == "Iron", `Actual Incubation Temp` == 20) %>% 
-  select(JarIDNum, Site, `Permafrost or Coalescence?`, TEA, `Actual Incubation Temp`, ug_C_CO2_per_g_dry_soil)
+  filter(Site == "Healy", `Permafrost or Coalescence?` == "Coal", TEA == "Iron", `Actual Incubation Temp` == 20) %>% 
+  arrange(JarIDNum, IncubationDay) %>% 
+  select(JarIDNum, Site, `Permafrost or Coalescence?`, TEA, `Actual Incubation Temp`, IncubationDay, ug_C_CO2_per_g_dry_soil)
 
 h_coal_fe_20_cumulative <- cumulative_rates_samples_resp %>% 
-  filter(Site == "Healy", `Permafrost or Coalescence?` == "PF", TEA == "Iron", `Actual Incubation Temp` == 20)
+  filter(Site == "Healy", `Permafrost or Coalescence?` == "COAL", TEA == "Iron", `Actual Incubation Temp` == 20)
+
+h_pf_n_15 <- cumulative_rates_samples_resp %>% 
+  filter(Site == "Healy", `Permafrost or Coalescence?` == "PF", TEA == "Nitrate", `Actual Incubation Temp` == 15) # checked because it looked like SE wasn't being plotted. It was, it's just small.
+
+h_pf_o_20 <- cumulative_rates_samples_resp %>% 
+  filter(Site == "Healy", `Permafrost or Coalescence?` == "PF", TEA == "Oxygen", `Actual Incubation Temp` == 20)
+
+h_pf_fe_25 <- samples_resp %>% 
+  filter(Site == "Healy", `Permafrost or Coalescence?` == "PF", TEA == "Iron", `Actual Incubation Temp` == 25) %>% 
+  arrange(JarIDNum, IncubationDay) %>% 
+  select(JarIDNum, Site, `Permafrost or Coalescence?`, TEA, `Actual Incubation Temp`, IncubationDay, ug_C_CO2_per_g_dry_soil)
+
+h_pf_fe_25_cumulative <- cumulative_rates_samples_resp %>% 
+    filter(Site == "Healy", `Permafrost or Coalescence?` == "PF", TEA == "Iron", `Actual Incubation Temp` == 25) %>% 
+  arrange(IncubationDay)
+
+plot_h_pf_fe_25_cumulative <-cumulative_rates_samples_resp %>% 
+    filter(Site == "Healy", `Permafrost or Coalescence?` == "PF", TEA == "Iron", `Actual Incubation Temp` == 25) %>% 
+  ggplot(aes(x = IncubationDay, y = cumulative_mean_ug_C_CO2_per_g_dry_soil)) +
+  geom_line() +
+  geom_point()
+plot_h_pf_fe_25_cumulative
 
 
-
-co2_rates_ggplot <- ggplot(trt_means,
-       aes(x = IncubationDay, y = mean_co2,
-           colour   = `Actual Incubation Temp`)) +
+#### CUMULATIVE UG C PLOTS ####
+co2_rates_ggplot <- ggplot(cumulative_rates_samples_resp,
+       aes(x = IncubationDay, y = cumulative_mean_ug_C_CO2_per_g_dry_soil,
+           colour = `Actual Incubation Temp`)) +
   geom_line() +
   geom_point(size = 1) +
-  geom_errorbar(aes(ymin = mean_co2 - se_co2, ymax = mean_co2 + se_co2),
+  geom_errorbar(aes(ymin = cumulative_mean_ug_C_CO2_per_g_dry_soil - se_co2, ymax = cumulative_mean_ug_C_CO2_per_g_dry_soil + se_co2),
                 width = 0.5, linetype = "solid") +
   facet_grid2(TEA ~ Site + `Permafrost or Coalescence?`, scales = "free_y", independent = "y") +
   labs(x = "Incubation day", y = "cumulative ug C-CO2 per g dry soil",
